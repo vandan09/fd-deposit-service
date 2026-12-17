@@ -1,0 +1,46 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: fd-deposit-service
+
+bank:
+  # The fake bank runs inside this same app, but we still talk to it over HTTP.
+  base-url: http://localhost:${server.port}/fake-bank
+  read-timeout: 2s
+
+deposits:
+  min-amount: 10
+
+resilience4j:
+  circuitbreaker:
+    instances:
+      bank:
+        # Opens only when the last 5 recorded calls all failed, i.e. 5 failures in a row.
+        sliding-window-type: COUNT_BASED
+        sliding-window-size: 5
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 100
+        wait-duration-in-open-state: 30s
+        permitted-number-of-calls-in-half-open-state: 1
+        record-exceptions:
+          - com.vandan.fixeddeposit.bank.BankDownException
+          - com.vandan.fixeddeposit.bank.BankTimeoutException
+        # Normal bank answers (404, 409) and connection errors don't count either way.
+        ignore-exceptions:
+          - com.vandan.fixeddeposit.bank.TransactionNotFoundException
+          - com.vandan.fixeddeposit.bank.DuplicateTransactionException
+          - com.vandan.fixeddeposit.bank.BankUnreachableException
+  retry:
+    instances:
+      bankStatusRead:
+        max-attempts: 2
+        retry-exceptions:
+          - com.vandan.fixeddeposit.bank.BankUnreachableException
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,circuitbreakers

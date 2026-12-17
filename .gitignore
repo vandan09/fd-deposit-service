@@ -1,0 +1,9 @@
+target/
+.idea/
+*.iml
+.vscode/
+.DS_Store
+
+# local notes, not part of the submission
+HANDOFF.md
+ASSIGNMENT.pdf
